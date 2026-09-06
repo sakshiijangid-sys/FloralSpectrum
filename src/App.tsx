@@ -186,31 +186,21 @@ export default function App() {
           className="max-w-7xl mx-auto px-4 sm:px-6 h-[72px] flex items-center justify-between gap-3 sm:gap-4 relative z-10 w-full overflow-visible"
         >
           <div className="flex items-center gap-3 shrink-0">
-            <div 
-              className="flex items-center gap-2 sm:gap-3 cursor-pointer group select-none"
+            <button 
+              type="button"
+              className="flex items-center cursor-pointer group select-none bg-transparent border-0 p-0 outline-none text-left"
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
             >
-              <div className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-full overflow-hidden shadow-xs border border-rose-200/70 p-0.5 bg-white/90 shrink-0 group-hover:scale-108 group-hover:rotate-6 transition-transform duration-400 ease-out">
-                <img 
-                  src="https://static.vecteezy.com/system/resources/thumbnails/033/224/344/small_2x/bright-watercolor-flower-in-rainbow-colors-single-element-on-a-white-background-free-photo.jpg" 
-                  alt="Floral Spectrum"
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover rounded-full mix-blend-multiply transition-transform duration-500 ease-out group-hover:scale-110"
-                />
-              </div>
-
-              <div className="flex items-baseline gap-2.5">
-                <span 
-                  className="text-2xl sm:text-3xl lg:text-4xl tracking-wide transition-colors duration-700 whitespace-nowrap group-hover:opacity-90"
-                  style={{ 
-                    fontFamily: '"Fleur De Leah", cursive',
-                    color: currentColor
-                  }}
-                >
-                  Floral Spectrum
-                </span>
-              </div>
-            </div>
+              <span 
+                className="text-2xl sm:text-3xl lg:text-4xl tracking-wide transition-colors duration-700 whitespace-nowrap group-hover:opacity-90"
+                style={{ 
+                  fontFamily: '"Fleur De Leah", cursive',
+                  color: currentColor
+                }}
+              >
+                Floral Spectrum
+              </span>
+            </button>
           </div>
 
           <div className="flex-1 min-w-0 flex justify-end items-center overflow-x-auto scrollbar-none py-1">
