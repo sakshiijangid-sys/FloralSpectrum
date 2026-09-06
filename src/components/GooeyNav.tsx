@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useState } from 'react';
+import React, { useRef, useEffect, useState, useCallback } from 'react';
 import './GooeyNav.css';
 
 export interface GooeyNavItem {
@@ -6,6 +6,7 @@ export interface GooeyNavItem {
   href: string;
   id?: string;
   color?: string;
+  bgLight?: string;
 }
 
 export interface GooeyNavProps {
@@ -24,12 +25,6 @@ export interface GooeyNavProps {
 
 const GooeyNav: React.FC<GooeyNavProps> = ({
   items,
-  animationTime = 600,
-  particleCount = 15,
-  particleDistances = [90, 10],
-  particleR = 100,
-  timeVariance = 300,
-  colors = [1, 2, 3, 1, 2, 3, 1, 4],
   initialActiveIndex = 0,
   activeIndex: controlledActiveIndex,
   onItemClick,
@@ -37,123 +32,51 @@ const GooeyNav: React.FC<GooeyNavProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLUListElement>(null);
-  const filterRef = useRef<HTMLSpanElement>(null);
-  const textRef = useRef<HTMLSpanElement>(null);
+  const indicatorRef = useRef<HTMLDivElement>(null);
+  const particlesRef = useRef<HTMLDivElement>(null);
   const [internalActiveIndex, setInternalActiveIndex] = useState(initialActiveIndex);
 
   const activeIndex = controlledActiveIndex !== undefined ? controlledActiveIndex : internalActiveIndex;
 
-  const noise = (n = 1) => n / 2 - Math.random() * n;
+  const makeBloomParticles = useCallback((container: HTMLElement, color: string) => {
+    // Spawn 8 delicate, silky spore particles that radiate outward smoothly
+    const count = 8;
+    for (let i = 0; i < count; i++) {
+      const angle = (i / count) * 2 * Math.PI + (Math.random() * 0.3 - 0.15);
+      const dist = 20 + Math.random() * 22;
+      const dx = Math.cos(angle) * dist;
+      const dy = Math.sin(angle) * dist;
+      const size = 3 + Math.random() * 3.5;
 
-  const getXY = (distance: number, pointIndex: number, totalPoints: number) => {
-    const angle = ((360 + noise(8)) / totalPoints) * pointIndex * (Math.PI / 180);
-    return [distance * Math.cos(angle), distance * Math.sin(angle)];
-  };
+      const p = document.createElement('span');
+      p.className = 'nav-bloom-particle';
+      p.style.setProperty('--dx', `${dx.toFixed(1)}px`);
+      p.style.setProperty('--dy', `${dy.toFixed(1)}px`);
+      p.style.setProperty('--size', `${size.toFixed(1)}px`);
+      p.style.setProperty('--p-color', color);
 
-  const createParticle = (i: number, t: number, d: [number, number], r: number) => {
-    const rotate = noise(r / 10);
-    return {
-      start: getXY(d[0], particleCount - i, particleCount),
-      end: getXY(d[1] + noise(7), particleCount - i, particleCount),
-      time: t,
-      scale: 1 + noise(0.2),
-      color: colors[Math.floor(Math.random() * colors.length)],
-      rotate: rotate > 0 ? (rotate + r / 20) * 10 : (rotate - r / 20) * 10
-    };
-  };
-
-  const makeParticles = (element: HTMLElement) => {
-    const d: [number, number] = [particleDistances[0] ?? 90, particleDistances[1] ?? 10];
-    const r = particleR;
-    const bubbleTime = animationTime * 2 + timeVariance;
-    element.style.setProperty('--time', `${bubbleTime}ms`);
-
-    const currentItem = activeIndex >= 0 ? items[activeIndex] : null;
-    const isWhite = currentItem?.id === 'white';
-    const isYellow = currentItem?.id === 'yellow';
-
-    for (let i = 0; i < particleCount; i++) {
-      const t = animationTime * 2 + noise(timeVariance * 2);
-      const p = createParticle(i, t, d, r);
-      element.classList.remove('active');
-
+      container.appendChild(p);
       setTimeout(() => {
-        const particle = document.createElement('span');
-        const point = document.createElement('span');
-        particle.classList.add('particle');
-        particle.style.setProperty('--start-x', `${p.start[0]}px`);
-        particle.style.setProperty('--start-y', `${p.start[1]}px`);
-        particle.style.setProperty('--end-x', `${p.end[0]}px`);
-        particle.style.setProperty('--end-y', `${p.end[1]}px`);
-        particle.style.setProperty('--time', `${p.time}ms`);
-        particle.style.setProperty('--scale', `${p.scale}`);
-        
-        let pColor = currentItem?.color || 'var(--item-color, #f43f5e)';
-        if (isWhite) {
-          pColor = '#FFFFFF';
-        } else if (isYellow) {
-          pColor = ['#EAB308', '#F59E0B', '#FDE047', '#CA8A04'][i % 4];
+        if (container.contains(p)) {
+          container.removeChild(p);
         }
-        particle.style.setProperty('--color', pColor);
-        particle.style.setProperty('--rotate', `${p.rotate}deg`);
-
-        point.classList.add('point');
-        particle.appendChild(point);
-        element.appendChild(particle);
-        requestAnimationFrame(() => {
-          element.classList.add('active');
-        });
-        setTimeout(() => {
-          try {
-            if (element.contains(particle)) {
-              element.removeChild(particle);
-            }
-          } catch {
-            // Do nothing
-          }
-        }, t);
-      }, 30);
+      }, 550);
     }
-  };
+  }, []);
 
-  const updateEffectPosition = (element: HTMLElement) => {
-    if (!containerRef.current || !filterRef.current || !textRef.current) return;
+  const updateIndicatorPosition = useCallback((element: HTMLElement) => {
+    if (!containerRef.current || !indicatorRef.current) return;
     const containerRect = containerRef.current.getBoundingClientRect();
     const pos = element.getBoundingClientRect();
 
-    const styles = {
-      left: `${pos.x - containerRect.x}px`,
-      top: `${pos.y - containerRect.y}px`,
-      width: `${pos.width}px`,
-      height: `${pos.height}px`
-    };
-    Object.assign(filterRef.current.style, styles);
-    Object.assign(textRef.current.style, styles);
-    textRef.current.innerText = element.innerText;
-  };
+    const x = pos.x - containerRect.x;
+    const y = pos.y - containerRect.y;
 
-  const triggerTransition = (targetLi: HTMLElement) => {
-    updateEffectPosition(targetLi);
-
-    if (filterRef.current) {
-      const particles = filterRef.current.querySelectorAll('.particle');
-      particles.forEach(p => {
-        if (filterRef.current?.contains(p)) {
-          filterRef.current.removeChild(p);
-        }
-      });
-    }
-
-    if (textRef.current) {
-      textRef.current.classList.remove('active');
-      void textRef.current.offsetWidth;
-      textRef.current.classList.add('active');
-    }
-
-    if (filterRef.current) {
-      makeParticles(filterRef.current);
-    }
-  };
+    indicatorRef.current.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+    indicatorRef.current.style.width = `${pos.width}px`;
+    indicatorRef.current.style.height = `${pos.height}px`;
+    indicatorRef.current.style.opacity = '1';
+  }, []);
 
   const handleClick = (e: React.MouseEvent<HTMLElement>, index: number) => {
     e.preventDefault();
@@ -165,7 +88,11 @@ const GooeyNav: React.FC<GooeyNavProps> = ({
     }
 
     if (liEl) {
-      triggerTransition(liEl);
+      updateIndicatorPosition(liEl);
+      if (particlesRef.current) {
+        const pColor = item?.id === 'white' ? '#FFFFFF' : (item?.color || activeColor || '#800000');
+        makeBloomParticles(particlesRef.current, pColor);
+      }
     }
 
     if (onItemClick && item) {
@@ -188,49 +115,58 @@ const GooeyNav: React.FC<GooeyNavProps> = ({
   useEffect(() => {
     if (!navRef.current || !containerRef.current) return;
     if (activeIndex < 0 || activeIndex >= items.length) {
-      if (filterRef.current) {
-        filterRef.current.style.opacity = '0';
-        filterRef.current.classList.remove('active');
-      }
-      if (textRef.current) {
-        textRef.current.style.opacity = '0';
-        textRef.current.classList.remove('active');
+      if (indicatorRef.current) {
+        indicatorRef.current.style.opacity = '0';
       }
       prevIndexRef.current = -1;
       return;
     }
 
-    if (filterRef.current) {
-      filterRef.current.style.opacity = '1';
-    }
-    if (textRef.current) {
-      textRef.current.style.opacity = '1';
-    }
-
     const activeLi = navRef.current.querySelectorAll('li')[activeIndex] as HTMLElement | undefined;
     if (activeLi) {
-      if (prevIndexRef.current !== activeIndex) {
-        triggerTransition(activeLi);
+      updateIndicatorPosition(activeLi);
+
+      // Delicate bloom when active index changes via scroll or click
+      if (prevIndexRef.current !== activeIndex && particlesRef.current) {
+        const currentItem = items[activeIndex];
+        const pColor = currentItem?.id === 'white' ? '#FFFFFF' : (currentItem?.color || activeColor || '#800000');
+        makeBloomParticles(particlesRef.current, pColor);
         prevIndexRef.current = activeIndex;
-      } else {
-        updateEffectPosition(activeLi);
-        textRef.current?.classList.add('active');
       }
 
-      // Scroll into view if container overflows horizontally
-      activeLi.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+      // Smoothly bring active button into view on mobile or narrow viewports
+      const navElement = navRef.current.parentElement;
+      if (navElement && navElement.scrollWidth > navElement.clientWidth) {
+        const targetLeft = activeLi.offsetLeft - (navElement.clientWidth / 2) + (activeLi.clientWidth / 2);
+        navElement.scrollTo({
+          left: Math.max(0, targetLeft),
+          behavior: 'smooth'
+        });
+      }
     }
+
+    const navElement = navRef.current?.parentElement;
+    const handleNavScroll = () => {
+      const currentActiveLi = navRef.current?.querySelectorAll('li')[activeIndex] as HTMLElement | undefined;
+      if (currentActiveLi) {
+        updateIndicatorPosition(currentActiveLi);
+      }
+    };
+    navElement?.addEventListener('scroll', handleNavScroll, { passive: true });
 
     const resizeObserver = new ResizeObserver(() => {
       const currentActiveLi = navRef.current?.querySelectorAll('li')[activeIndex] as HTMLElement | undefined;
       if (currentActiveLi) {
-        updateEffectPosition(currentActiveLi);
+        updateIndicatorPosition(currentActiveLi);
       }
     });
 
     resizeObserver.observe(containerRef.current);
-    return () => resizeObserver.disconnect();
-  }, [activeIndex, items]);
+    return () => {
+      resizeObserver.disconnect();
+      navElement?.removeEventListener('scroll', handleNavScroll);
+    };
+  }, [activeIndex, items, activeColor, makeBloomParticles, updateIndicatorPosition]);
 
   const activeItemObj = activeIndex >= 0 ? items[activeIndex] : null;
   const isWhiteActive = activeItemObj?.id === 'white';
@@ -241,10 +177,20 @@ const GooeyNav: React.FC<GooeyNavProps> = ({
       ref={containerRef}
       data-active-id={activeItemObj?.id || ''}
       style={{
-        '--active-pill-color': isWhiteActive ? '#FFFFFF' : (activeColor || (activeItemObj?.color ?? '#800000')),
+        '--active-pill-color': isWhiteActive ? '#000000' : (activeColor || (activeItemObj?.color ?? '#800000')),
         '--active-pill-bg': isWhiteActive ? '#FFFFFF' : 'rgba(255, 255, 255, 0.95)'
       } as React.CSSProperties}
     >
+      {/* Sliding hardware-accelerated indicator pill */}
+      <div 
+        className="nav-sliding-indicator" 
+        ref={indicatorRef}
+        aria-hidden="true"
+      >
+        <div className="indicator-pill" />
+        <div className="indicator-particles" ref={particlesRef} />
+      </div>
+
       <nav>
         <ul ref={navRef}>
           {items.map((item, index) => (
@@ -269,8 +215,6 @@ const GooeyNav: React.FC<GooeyNavProps> = ({
           ))}
         </ul>
       </nav>
-      <span className="effect filter" ref={filterRef} />
-      <span className="effect text" ref={textRef} />
     </div>
   );
 };

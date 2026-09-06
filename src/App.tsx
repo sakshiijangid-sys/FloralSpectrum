@@ -1,6 +1,5 @@
 import { motion, useScroll, useSpring, useTransform, type Variants } from "motion/react";
 import { 
-  Sparkles,
   ChevronUp
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -46,14 +45,27 @@ export default function App() {
   const [currentColor, setCurrentColor] = useState("#800000"); // Maroon default
   const { scrollY, scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, {
-    stiffness: 100,
-    damping: 30,
+    stiffness: 120,
+    damping: 28,
     restDelta: 0.001
   });
 
-  const headerGlowX = useTransform(scrollYProgress, [0, 1], ["-10%", "110%"]);
-  const headerBgOpacity = useTransform(scrollY, [0, 80], [0.65, 0.92]);
-  const headerBlur = useTransform(scrollY, [0, 80], ["8px", "16px"]);
+  const rawGlowX = useTransform(scrollYProgress, [0, 1], ["-5%", "105%"]);
+  const headerGlowX = useSpring(rawGlowX, {
+    stiffness: 70,
+    damping: 24
+  });
+
+  const headerBg = useTransform(
+    scrollY, 
+    [0, 80], 
+    ["rgba(255, 255, 255, 0.72)", "rgba(255, 255, 255, 0.94)"]
+  );
+  const headerBlur = useTransform(
+    scrollY, 
+    [0, 80], 
+    ["blur(10px)", "blur(18px)"]
+  );
 
   const [showScrollTop, setShowScrollTop] = useState(false);
 
@@ -61,31 +73,40 @@ export default function App() {
     const handleScroll = () => {
       setShowScrollTop(window.scrollY > 300);
 
+      const headerThreshold = 140;
       const firstSection = document.getElementById(FLOWER_SECTIONS[0].id);
       const firstRect = firstSection?.getBoundingClientRect();
 
       // If user is at top / hero section before reaching Pink Petals section heading
-      if (firstRect && firstRect.top > 300) {
+      if (firstRect && firstRect.top > 220) {
         setActiveSection("");
         setCurrentBg("#FFFFFF");
         setCurrentColor("#800000");
         return;
       }
 
-      const sections = FLOWER_SECTIONS.map(s => document.getElementById(s.id));
-      const current = sections.find(section => {
-        if (!section) return false;
-        const rect = section.getBoundingClientRect();
-        return rect.top >= -350 && rect.top <= 350;
-      });
-
-      if (current) {
-        setActiveSection(current.id);
-        const sectionData = FLOWER_SECTIONS.find(s => s.id === current.id);
-        if (sectionData) {
-          setCurrentBg(sectionData.bgLight);
-          setCurrentColor(sectionData.id === 'white' ? '#000000' : sectionData.color);
+      // Check which section is currently active by intersecting the header threshold
+      let currentSection = null;
+      for (let i = 0; i < FLOWER_SECTIONS.length; i++) {
+        const el = document.getElementById(FLOWER_SECTIONS[i].id);
+        if (el) {
+          const rect = el.getBoundingClientRect();
+          if (rect.top <= headerThreshold && rect.bottom > headerThreshold) {
+            currentSection = FLOWER_SECTIONS[i];
+            break;
+          }
         }
+      }
+
+      // If scrolled towards the end of the document, keep the last section active
+      if (!currentSection && (window.innerHeight + window.scrollY) >= (document.documentElement.scrollHeight - 350)) {
+        currentSection = FLOWER_SECTIONS[FLOWER_SECTIONS.length - 1];
+      }
+
+      if (currentSection) {
+        setActiveSection(currentSection.id);
+        setCurrentBg(currentSection.bgLight);
+        setCurrentColor(currentSection.id === 'white' ? '#000000' : currentSection.color);
       }
     };
 
@@ -116,7 +137,6 @@ export default function App() {
   }));
 
   const activeNavIndex = activeSection ? FLOWER_SECTIONS.findIndex(s => s.id === activeSection) : -1;
-  const currentSectionData = activeNavIndex >= 0 ? FLOWER_SECTIONS[activeNavIndex] : null;
 
   return (
     <div className="min-h-screen font-sans text-dark-maroon selection:bg-maroon/20 selection:text-dark-maroon relative transition-colors duration-1000">
@@ -138,10 +158,11 @@ export default function App() {
 
       {/* Header */}
       <motion.header 
-        className="fixed top-0 left-0 right-0 z-40 border-b border-rose-200/70 shadow-xs transition-colors duration-1000 overflow-visible"
+        className="fixed top-0 left-0 right-0 z-40 border-b border-rose-200/70 shadow-xs overflow-visible transition-[border-color,box-shadow] duration-500"
         style={{
-          backgroundColor: `rgba(255, 255, 255, ${headerBgOpacity.get()})`,
-          backdropFilter: `blur(${headerBlur.get()})`
+          backgroundColor: headerBg,
+          backdropFilter: headerBlur,
+          WebkitBackdropFilter: headerBlur
         }}
       >
         {/* Ambient Animated Light Aura spreading across header */}
@@ -161,36 +182,38 @@ export default function App() {
           />
         </div>
 
-        <nav className="max-w-7xl mx-auto px-4 sm:px-6 h-[72px] flex items-center justify-between gap-4 relative z-10 overflow-visible">
+        <nav 
+          className="max-w-7xl mx-auto px-4 sm:px-6 h-[72px] flex items-center justify-between gap-3 sm:gap-4 relative z-10 w-full overflow-visible"
+        >
           <div className="flex items-center gap-3 shrink-0">
-            <div className="flex items-baseline gap-2.5">
-              <span 
-                className="text-3xl sm:text-4xl tracking-wide transition-colors duration-1000 select-none cursor-pointer"
-                style={{ 
-                  fontFamily: '"Fleur De Leah", cursive',
-                  color: currentColor
-                }}
-                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-              >
-                Floral Spectrum
-              </span>
-              {currentSectionData && (
-                <motion.span 
-                  key={activeSection}
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ duration: 0.3 }}
-                  className="hidden lg:inline-flex items-center gap-1.5 text-[10px] uppercase font-mono tracking-widest px-2.5 py-0.5 rounded-full bg-white/80 border border-rose-200/60 shadow-2xs font-semibold"
-                  style={{ color: currentColor }}
+            <div 
+              className="flex items-center gap-2 sm:gap-3 cursor-pointer group select-none"
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+            >
+              <div className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-full overflow-hidden shadow-xs border border-rose-200/70 p-0.5 bg-white/90 shrink-0 group-hover:scale-108 group-hover:rotate-6 transition-transform duration-400 ease-out">
+                <img 
+                  src="https://static.vecteezy.com/system/resources/thumbnails/033/224/344/small_2x/bright-watercolor-flower-in-rainbow-colors-single-element-on-a-white-background-free-photo.jpg" 
+                  alt="Floral Spectrum"
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover rounded-full mix-blend-multiply transition-transform duration-500 ease-out group-hover:scale-110"
+                />
+              </div>
+
+              <div className="flex items-baseline gap-2.5">
+                <span 
+                  className="text-2xl sm:text-3xl lg:text-4xl tracking-wide transition-colors duration-700 whitespace-nowrap group-hover:opacity-90"
+                  style={{ 
+                    fontFamily: '"Fleur De Leah", cursive',
+                    color: currentColor
+                  }}
                 >
-                  <Sparkles className="w-2.5 h-2.5" />
-                  {currentSectionData.name} Phase
-                </motion.span>
-              )}
+                  Floral Spectrum
+                </span>
+              </div>
             </div>
           </div>
 
-          <div className="flex-1 flex justify-end overflow-visible">
+          <div className="flex-1 min-w-0 flex justify-end items-center overflow-x-auto scrollbar-none py-1">
             <GooeyNav
               items={navItems}
               activeIndex={activeNavIndex}
@@ -199,12 +222,6 @@ export default function App() {
                   scrollToSection(item.id);
                 }
               }}
-              particleCount={16}
-              particleDistances={[80, 10]}
-              particleR={100}
-              animationTime={500}
-              timeVariance={250}
-              colors={[1, 2, 3, 4, 5]}
               activeColor={currentColor}
             />
           </div>
@@ -283,17 +300,23 @@ export default function App() {
       </main>
 
       {/* Footer */}
-      <footer className="py-20 px-8 border-t border-rose-100">
-        <div className="max-w-4xl mx-auto text-center">
-          <p className="font-cursive text-4xl sm:text-5xl mb-6 font-light italic transition-colors duration-1000" style={{ color: currentColor }}>
+      <footer 
+        className="w-full border-t border-rose-100/70 relative overflow-hidden flex flex-col items-center justify-start pt-[4%] sm:pt-[5%] md:pt-[6%]"
+        style={{
+          backgroundImage: "url('/wildflower-border.png')",
+          backgroundRepeat: "no-repeat",
+          backgroundPosition: "bottom center",
+          backgroundSize: "100% 100%",
+          aspectRatio: "740 / 310"
+        }}
+      >
+        <div className="w-full max-w-4xl mx-auto text-center px-6 relative z-10 pointer-events-none">
+          <p 
+            className="font-cursive text-2xl sm:text-4xl md:text-5xl lg:text-6xl font-light italic transition-colors duration-1000 drop-shadow-xs" 
+            style={{ color: currentColor }}
+          >
             Thank you for visiting
           </p>
-          <div className="w-12 h-[1px] bg-rose-200 mx-auto mb-10" />
-          <div className="flex justify-center items-center gap-6">
-            <span className="text-[10px] uppercase tracking-[0.4em] text-rose-400 font-medium">Floral Spectrum</span>
-            <div className="w-1 h-1 rounded-full transition-colors duration-1000" style={{ backgroundColor: currentColor }} />
-            <span className="text-[10px] uppercase tracking-[0.4em] text-rose-400 font-medium">Botanical Study</span>
-          </div>
         </div>
       </footer>
 
