@@ -1,3 +1,7 @@
+/*
+ * From Uiverse.io by yaroslavas2001 - https://uiverse.io/yaroslavas2001/lovely-fox-50
+ * MIT License, Copyright (c) yaroslavas2001 (Iaroslava)
+ */
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import './GooeyNav.css';
 
@@ -22,6 +26,9 @@ export interface GooeyNavProps {
   onItemClick?: (item: GooeyNavItem, index: number) => void;
   activeColor?: string;
 }
+
+const FLOWER_SLOTS = ['fn-flower1', 'fn-flower2', 'fn-flower3', 'fn-flower4', 'fn-flower5', 'fn-flower6'] as const;
+const PETAL_SLOTS = ['fn-one', 'fn-two', 'fn-three', 'fn-four'] as const;
 
 const GooeyNav: React.FC<GooeyNavProps> = ({
   items,
@@ -205,11 +212,25 @@ const GooeyNav: React.FC<GooeyNavProps> = ({
               } as React.CSSProperties}
             >
               <a 
-                href={item.href} 
+                href={item.href}
+                className="fn-btn"
                 onClick={e => handleClick(e, index)} 
                 onKeyDown={e => handleKeyDown(e, index)}
               >
-                {item.label}
+                <span className="fn-wrapper">
+                  <span className="fn-text">{item.label}</span>
+                  {FLOWER_SLOTS.map(flowerClass => (
+                    <span
+                      key={flowerClass}
+                      className={`fn-flower ${flowerClass}`}
+                      aria-hidden="true"
+                    >
+                      {PETAL_SLOTS.map(petalClass => (
+                        <span key={petalClass} className={`fn-petal ${petalClass}`} />
+                      ))}
+                    </span>
+                  ))}
+                </span>
               </a>
             </li>
           ))}

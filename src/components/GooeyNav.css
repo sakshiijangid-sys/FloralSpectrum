@@ -1,20 +1,28 @@
+/*
+ * From Uiverse.io by yaroslavas2001 - https://uiverse.io/yaroslavas2001/lovely-fox-50
+ * MIT License, Copyright (c) yaroslavas2001 (Iaroslava)
+ */
+
 .gooey-nav-container {
   position: relative;
   display: inline-flex;
   align-items: center;
   max-width: 100%;
+  height: 100%;
   overflow: visible;
 }
 
 .gooey-nav-container nav {
   display: flex;
+  align-items: center;
   position: relative;
   max-width: 100%;
+  height: 100%;
   overflow-x: auto;
-  overflow-y: visible;
+  overflow-y: hidden;
   scrollbar-width: none;
   -ms-overflow-style: none;
-  padding: 4px 0;
+  padding: 0 0.9rem;
   -webkit-overflow-scrolling: touch;
 }
 
@@ -24,17 +32,18 @@
 
 .gooey-nav-container nav ul {
   display: flex;
-  gap: 0.35rem;
+  align-items: center;
+  gap: 0.65rem;
   list-style: none;
-  padding: 0.25rem 0.35rem;
+  padding: 0;
   margin: 0;
   position: relative;
   z-index: 3;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 768px) {
   .gooey-nav-container nav ul {
-    gap: 0.45rem;
+    gap: 0.85rem;
   }
 }
 
@@ -43,54 +52,353 @@
   position: relative;
   cursor: pointer;
   white-space: nowrap;
+  z-index: 3;
+  /* Default Uiverse petal palette (also matches Sky Blue) */
+  --fn-petal-bg: linear-gradient(#07a6d7, #93e0ee);
+  --fn-petal-border: #96d1ec;
+  --fn-petal-bg-hover: linear-gradient(#0761d7, #93bdee);
+  --fn-petal-border-hover: #96b4ec;
 }
 
-.gooey-nav-container nav ul li a,
-.gooey-nav-container nav ul li button {
+.gooey-nav-container nav ul li.active {
+  z-index: 5;
+}
+
+.gooey-nav-container nav ul li:hover,
+.gooey-nav-container nav ul li:focus-within {
+  z-index: 10;
+}
+
+/* Harmonized floral petal palettes matching each color section */
+.gooey-nav-container nav ul li[data-id="pink"] {
+  --fn-petal-bg: linear-gradient(#f472b6, #fbcfe8);
+  --fn-petal-border: #f9a8d4;
+  --fn-petal-bg-hover: linear-gradient(#ad1457, #f48fb1);
+  --fn-petal-border-hover: #ec407a;
+}
+
+.gooey-nav-container nav ul li[data-id="red"] {
+  --fn-petal-bg: linear-gradient(#ef4444, #fecaca);
+  --fn-petal-border: #fca5a5;
+  --fn-petal-bg-hover: linear-gradient(#b71c1c, #f87171);
+  --fn-petal-border-hover: #ef5350;
+}
+
+.gooey-nav-container nav ul li[data-id="orange"] {
+  --fn-petal-bg: linear-gradient(#fb923c, #fed7aa);
+  --fn-petal-border: #fdba74;
+  --fn-petal-bg-hover: linear-gradient(#bf360c, #fb923c);
+  --fn-petal-border-hover: #f4511e;
+}
+
+.gooey-nav-container nav ul li[data-id="yellow"] {
+  --fn-petal-bg: linear-gradient(#facc15, #fef08a);
+  --fn-petal-border: #fde047;
+  --fn-petal-bg-hover: linear-gradient(#ca8a04, #fde047);
+  --fn-petal-border-hover: #eab308;
+}
+
+.gooey-nav-container nav ul li[data-id="green"] {
+  --fn-petal-bg: linear-gradient(#34d399, #bbf7d0);
+  --fn-petal-border: #6ee7b7;
+  --fn-petal-bg-hover: linear-gradient(#1b5e20, #4ade80);
+  --fn-petal-border-hover: #2e7d32;
+}
+
+.gooey-nav-container nav ul li[data-id="skyblue"] {
+  --fn-petal-bg: linear-gradient(#07a6d7, #93e0ee);
+  --fn-petal-border: #96d1ec;
+  --fn-petal-bg-hover: linear-gradient(#0761d7, #93bdee);
+  --fn-petal-border-hover: #96b4ec;
+}
+
+.gooey-nav-container nav ul li[data-id="blue"] {
+  --fn-petal-bg: linear-gradient(#3b82f6, #bfdbfe);
+  --fn-petal-border: #93c5fd;
+  --fn-petal-bg-hover: linear-gradient(#0d47a1, #60a5fa);
+  --fn-petal-border-hover: #1e88e5;
+}
+
+.gooey-nav-container nav ul li[data-id="purple"] {
+  --fn-petal-bg: linear-gradient(#c084fc, #f3e8ff);
+  --fn-petal-border: #d8b4fe;
+  --fn-petal-bg-hover: linear-gradient(#800080, #c084fc);
+  --fn-petal-border-hover: #9c27b0;
+}
+
+.gooey-nav-container nav ul li[data-id="white"] {
+  --fn-petal-bg: linear-gradient(#e2e8f0, #ffffff);
+  --fn-petal-border: #cbd5e1;
+  --fn-petal-bg-hover: linear-gradient(#94a3b8, #f8fafc);
+  --fn-petal-border-hover: #64748b;
+}
+
+.gooey-nav-container nav ul li[data-id="black"] {
+  --fn-petal-bg: linear-gradient(#64748b, #cbd5e1);
+  --fn-petal-border: #94a3b8;
+  --fn-petal-bg-hover: linear-gradient(#1a1a1a, #64748b);
+  --fn-petal-border-hover: #334155;
+}
+
+.gooey-nav-container nav ul li a.fn-btn,
+.gooey-nav-container nav ul li button.fn-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0.42rem 0.8rem;
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  padding: 0;
   background: transparent;
   border-radius: 9999px;
-  border: none;
+  border: 0 solid transparent;
   outline: none;
   cursor: pointer;
-  color: #713f48;
+  color: #522d34;
   font-family: inherit;
   text-decoration: none;
   position: relative;
   z-index: 4;
-  transition: 
-    color 0.35s cubic-bezier(0.16, 1, 0.3, 1),
-    background-color 0.25s cubic-bezier(0.16, 1, 0.3, 1),
-    transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: color 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.fn-wrapper {
+  font-size: 8.5px;
+  position: relative;
+  background: transparent;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
 }
 
 @media (min-width: 768px) {
-  .gooey-nav-container nav ul li a,
-  .gooey-nav-container nav ul li button {
-    padding: 0.45rem 0.95rem;
-    font-size: 11.5px;
+  .fn-wrapper {
+    font-size: 9px;
   }
 }
 
+.fn-text {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  line-height: 1;
+  z-index: 1;
+  position: relative;
+  color: inherit;
+  padding: 0.42rem 0.72rem;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.7);
+  transition: all 0.5s ease;
+}
+
+@media (min-width: 768px) {
+  .fn-text {
+    font-size: 11.5px;
+    padding: 0.45rem 0.85rem;
+  }
+}
+
+.fn-flower {
+  display: grid;
+  grid-template-columns: 1em 1em;
+  position: absolute;
+  pointer-events: none;
+  opacity: 0.65;
+  transition: grid-template-columns 0.8s ease, opacity 0.4s ease;
+}
+
+.fn-flower1 {
+  top: -0.7em;
+  left: -0.75em;
+  transform: rotate(5deg);
+}
+
+.fn-flower2 {
+  bottom: -0.35em;
+  left: 0.45em;
+  transform: rotate(35deg);
+}
+
+.fn-flower3 {
+  bottom: -0.85em;
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  width: fit-content;
+  transform: rotate(0deg);
+}
+
+.fn-flower4 {
+  top: -0.8em;
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  width: fit-content;
+  transform: rotate(15deg);
+}
+
+.fn-flower5 {
+  right: 0.55em;
+  top: -0.25em;
+  transform: rotate(25deg);
+}
+
+.fn-flower6 {
+  right: -0.85em;
+  bottom: -0.85em;
+  transform: rotate(30deg);
+}
+
+.fn-petal {
+  height: 1em;
+  width: 1em;
+  border-radius: 40% 70% / 7% 90%;
+  background: var(--fn-petal-bg);
+  border: 0.5px solid var(--fn-petal-border);
+  z-index: 0;
+  transition: width 0.8s ease, height 0.8s ease, background 0.4s ease, border-color 0.4s ease;
+}
+
+.fn-two {
+  transform: rotate(90deg);
+}
+
+.fn-three {
+  transform: rotate(270deg);
+}
+
+.fn-four {
+  transform: rotate(180deg);
+}
+
 /* Hover state on non-active items */
-.gooey-nav-container nav ul li:not(.active):hover a {
+.gooey-nav-container nav ul li:not(.active):hover a.fn-btn {
   color: var(--item-color, #800000);
-  background-color: rgba(255, 255, 255, 0.65);
-  transform: translateY(-1px);
 }
 
 /* Active tab text */
-.gooey-nav-container nav ul li.active a {
+.gooey-nav-container nav ul li.active a.fn-btn {
   color: var(--active-pill-color, #800000);
+}
+
+.gooey-nav-container nav ul li.active .fn-text {
   font-weight: 600;
-  transform: none;
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.gooey-nav-container nav ul li.active .fn-flower {
+  opacity: 0.92;
+}
+
+.gooey-nav-container nav ul li.active .fn-petal {
+  background: var(--fn-petal-bg-hover);
+  border-color: var(--fn-petal-border-hover);
+}
+
+/* Uiverse lovely-fox-50 hover expansion & continuous petal rotation */
+.gooey-nav-container nav ul li a.fn-btn:hover .fn-petal,
+.gooey-nav-container nav ul li a.fn-btn:focus-visible .fn-petal {
+  background: var(--fn-petal-bg-hover);
+  border: 0.5px solid var(--fn-petal-border-hover);
+}
+
+.gooey-nav-container nav ul li a.fn-btn:hover .fn-flower,
+.gooey-nav-container nav ul li a.fn-btn:focus-visible .fn-flower {
+  grid-template-columns: 1.5em 1.5em;
+  opacity: 1;
+}
+
+.gooey-nav-container nav ul li a.fn-btn:hover .fn-flower .fn-petal,
+.gooey-nav-container nav ul li a.fn-btn:focus-visible .fn-flower .fn-petal {
+  width: 1.5em;
+  height: 1.5em;
+}
+
+.gooey-nav-container nav ul li a.fn-btn:hover .fn-text,
+.gooey-nav-container nav ul li a.fn-btn:focus-visible .fn-text {
+  background: rgba(255, 255, 255, 0.4);
+}
+
+.gooey-nav-container nav ul li a.fn-btn:hover .fn-flower1,
+.gooey-nav-container nav ul li a.fn-btn:focus-visible .fn-flower1 {
+  animation: 15s linear 0s normal none infinite running fn-flower1;
+}
+
+@keyframes fn-flower1 {
+  0% {
+    transform: rotate(5deg);
+  }
+  100% {
+    transform: rotate(365deg);
+  }
+}
+
+.gooey-nav-container nav ul li a.fn-btn:hover .fn-flower2,
+.gooey-nav-container nav ul li a.fn-btn:focus-visible .fn-flower2 {
+  animation: 13s linear 1s normal none infinite running fn-flower2;
+}
+
+@keyframes fn-flower2 {
+  0% {
+    transform: rotate(35deg);
+  }
+  100% {
+    transform: rotate(-325deg);
+  }
+}
+
+.gooey-nav-container nav ul li a.fn-btn:hover .fn-flower3,
+.gooey-nav-container nav ul li a.fn-btn:focus-visible .fn-flower3 {
+  animation: 16s linear 1s normal none infinite running fn-flower3;
+}
+
+@keyframes fn-flower3 {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.gooey-nav-container nav ul li a.fn-btn:hover .fn-flower4,
+.gooey-nav-container nav ul li a.fn-btn:focus-visible .fn-flower4 {
+  animation: 17s linear 1s normal none infinite running fn-flower4;
+}
+
+@keyframes fn-flower4 {
+  0% {
+    transform: rotate(15deg);
+  }
+  100% {
+    transform: rotate(375deg);
+  }
+}
+
+.gooey-nav-container nav ul li a.fn-btn:hover .fn-flower5,
+.gooey-nav-container nav ul li a.fn-btn:focus-visible .fn-flower5 {
+  animation: 20s linear 1s normal none infinite running fn-flower5;
+}
+
+@keyframes fn-flower5 {
+  0% {
+    transform: rotate(25deg);
+  }
+  100% {
+    transform: rotate(-335deg);
+  }
+}
+
+.gooey-nav-container nav ul li a.fn-btn:hover .fn-flower6,
+.gooey-nav-container nav ul li a.fn-btn:focus-visible .fn-flower6 {
+  animation: 15s linear 1s normal none infinite running fn-flower6;
+}
+
+@keyframes fn-flower6 {
+  0% {
+    transform: rotate(30deg);
+  }
+  100% {
+    transform: rotate(390deg);
+  }
 }
 
 .gooey-nav-container nav ul li:focus-within:has(:focus-visible) {

@@ -1,43 +1,11 @@
-import { motion, useScroll, useSpring, useTransform, type Variants } from "motion/react";
+import { motion, useScroll, useSpring, useTransform } from "motion/react";
 import { 
   ChevronUp
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { FLOWER_SECTIONS } from "./constants";
 import GooeyNav from "./components/GooeyNav";
-import FlowerCard from "./components/FlowerCard";
-
-const cardsContainerVariants: Variants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: {
-      staggerChildren: 0.1,
-      delayChildren: 0.12,
-    },
-  },
-};
-
-const flowerCardVariants: Variants = {
-  hidden: { 
-    opacity: 0, 
-    y: 36, 
-    scale: 0.95,
-    filter: "blur(4px)",
-  },
-  visible: { 
-    opacity: 1, 
-    y: 0, 
-    scale: 1,
-    filter: "blur(0px)",
-    transition: {
-      type: "spring",
-      stiffness: 120,
-      damping: 18,
-      mass: 0.75,
-    },
-  },
-};
+import SectionStaircaseGallery from "./components/SectionStaircaseGallery";
 
 export default function App() {
   const [activeSection, setActiveSection] = useState<string>("");
@@ -203,7 +171,7 @@ export default function App() {
             </button>
           </div>
 
-          <div className="flex-1 min-w-0 flex justify-end items-center overflow-x-auto scrollbar-none py-1">
+          <div className="flex-1 min-w-0 flex justify-end items-center h-full overflow-visible">
             <GooeyNav
               items={navItems}
               activeIndex={activeNavIndex}
@@ -266,23 +234,7 @@ export default function App() {
                   </h2>
                 </motion.div>
 
-                <motion.div 
-                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8 pt-4 lg:pt-0"
-                  variants={cardsContainerVariants}
-                  initial="hidden"
-                  whileInView="visible"
-                  viewport={{ once: true, amount: 0.08 }}
-                >
-                  {section.flowers.map((flower, idx) => (
-                    <FlowerCard
-                      key={`${section.id}-${flower.name}-${idx}`}
-                      flower={flower}
-                      section={section}
-                      index={idx}
-                      variants={flowerCardVariants}
-                    />
-                  ))}
-                </motion.div>
+                <SectionStaircaseGallery section={section} />
               </div>
             </div>
           </section>
