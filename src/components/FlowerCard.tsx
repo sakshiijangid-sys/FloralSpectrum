@@ -32,7 +32,7 @@ export function getOptimizedImageUrl(
   try {
     if (url.includes("images.pexels.com")) {
       const parsed = new URL(url);
-      parsed.searchParams.set("auto", "compress");
+      parsed.searchParams.set("auto", "compress,format");
       parsed.searchParams.set("cs", "tinysrgb");
       parsed.searchParams.set("w", width.toString());
       parsed.searchParams.set("h", height.toString());
@@ -51,7 +51,7 @@ export function getOptimizedImageUrl(
   } catch {
     if (url.includes("images.pexels.com")) {
       const sep = url.includes("?") ? "&" : "?";
-      result = `${url}${sep}auto=compress&cs=tinysrgb&w=${width}&h=${height}&fit=crop&q=${quality}`;
+      result = `${url}${sep}auto=compress,format&cs=tinysrgb&w=${width}&h=${height}&fit=crop&q=${quality}`;
     }
   }
 

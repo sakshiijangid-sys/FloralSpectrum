@@ -19,7 +19,7 @@ export default function SectionStaircaseGallery({ section }: SectionStaircaseGal
       section.flowers.map((flower) => ({
         title: flower.name,
         note: flower.funFact,
-        src: getOptimizedImageUrl(flower.image, 360, 480, 72),
+        src: getOptimizedImageUrl(flower.image, 300, 400, 68),
         alt: flower.name,
       })),
     [section.flowers]

@@ -121,13 +121,28 @@ export function clampIndex(i: number, n: number): number {
 }
 // #endregion
 
-function SlideImage({ src, alt, priority = false }: { src: string; alt: string; priority?: boolean }) {
+function SlideImage({
+  src,
+  alt,
+  priority = false,
+  near = false,
+}: {
+  src: string
+  alt: string
+  priority?: boolean
+  near?: boolean
+}) {
+  const imgRef = React.useRef<HTMLImageElement>(null)
   const [loaded, setLoaded] = React.useState(false)
   const [error, setError] = React.useState(false)
 
-  React.useEffect(() => {
-    setLoaded(false)
+  React.useLayoutEffect(() => {
     setError(false)
+    if (imgRef.current && imgRef.current.complete && imgRef.current.naturalWidth > 0) {
+      setLoaded(true)
+    } else {
+      setLoaded(false)
+    }
   }, [src])
 
   if (error) {
@@ -147,21 +162,19 @@ function SlideImage({ src, alt, priority = false }: { src: string; alt: string; 
         </span>
       )}
       <img
+        ref={imgRef}
         src={src}
         alt={alt}
         draggable={false}
-        loading={priority ? "eager" : "lazy"}
+        loading={priority || near ? "eager" : "lazy"}
         decoding="async"
-        fetchPriority={priority ? "high" : "auto"}
+        fetchPriority={priority ? "high" : near ? "auto" : "low"}
         referrerPolicy="no-referrer"
-        width={300}
-        height={400}
         onLoad={() => setLoaded(true)}
         onError={() => setError(true)}
         style={{
-          maxWidth: "none",
           opacity: loaded ? 1 : 0,
-          transition: "opacity 0.45s ease, transform 0.6s cubic-bezier(0.16, 1, 0.3, 1)",
+          transition: "opacity 0.25s ease",
         }}
       />
     </>
@@ -181,8 +194,7 @@ const CSS =
   "box-shadow:0 14px 30px -12px rgba(0,0,0,.18);-webkit-tap-highlight-color:transparent}" +
   ".stc-slide[aria-current]{z-index:2;box-shadow:0 26px 52px -14px rgba(0,0,0,.26),0 0 0 1px rgba(255,255,255,.7)}" +
   ".stc-slide:focus-visible{outline:2px solid currentColor;outline-offset:4px}" +
-  ".stc-slide>img{width:100%;height:100%;max-width:none;display:block;object-fit:cover;pointer-events:none}" +
-  ".stc-slide[aria-current]:hover>img{transform:scale(1.04)}" +
+  ".stc-slide>img{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;object-position:center;pointer-events:none;transform:none}" +
   ".stc-expand{position:absolute;top:10px;right:10px;width:28px;height:28px;border-radius:999px;display:grid;place-items:center;" +
   "background:rgba(255,255,255,0.82);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);" +
   "border:1px solid rgba(255,255,255,0.8);box-shadow:0 2px 10px rgba(0,0,0,.12);opacity:0;transform:scale(0.86);" +
@@ -486,7 +498,12 @@ export default function StaircaseCarousel({
                 }}
               >
                 {item.src && loadedWindowRef.current.has(i) ? (
-                  <SlideImage src={item.src} alt={item.alt ?? item.title} priority={isActive} />
+                  <SlideImage
+                    src={item.src}
+                    alt={item.alt ?? item.title}
+                    priority={isActive}
+                    near={Math.abs(i - active) === 1}
+                  />
                 ) : null}
                 {isActive && onSelect ? (
                   <span className="stc-expand" aria-hidden="true">
