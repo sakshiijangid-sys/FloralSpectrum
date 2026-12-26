@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { ChevronLeft, ChevronRight } from "lucide-react"
+import { ChevronLeft, ChevronRight, Flower as FlowerIcon, ImageOff, Maximize2 } from "lucide-react"
 
 /**
  * Staircase Carousel — portrait photos on a staircase. The chosen photo sits
@@ -57,6 +57,10 @@ export type StaircaseCarouselProps = {
   /** Optional small eyebrow label above each note. */
   noteLabel?: string
   controls?: boolean
+  /** Subtle frosted prev/next edge arrows revealed on hover/focus. */
+  sideArrows?: boolean
+  /** Show a quiet keyboard/click hint on hover/focus on desktop. */
+  showHint?: boolean
   background?: string
   /** Text, dots and buttons. Defaults to the theme's foreground. */
   color?: string
@@ -92,8 +96,13 @@ export function springAt(t: number, bounce: number, duration: number): number {
   return 1 - Math.exp(-zeta * w * t) * (Math.cos(wd * t) + ((zeta * w) / wd) * Math.sin(wd * t))
 }
 
-/** The spring as a CSS easing, sampled until its envelope is within 0.1%. */
+const SPRING_CACHE = new Map<string, { easing: string; ms: number }>()
+
+/** The spring as a CSS easing, sampled until its envelope is within 0.1%. Cached globally in O(1). */
 export function springEasing(bounce: number, duration: number, samples = 48): { easing: string; ms: number } {
+  const key = bounce + "|" + duration + "|" + samples
+  const hit = SPRING_CACHE.get(key)
+  if (hit) return hit
   const zeta = 1 - Math.min(Math.max(bounce, 0), 0.9)
   const w = (2 * Math.PI) / Math.max(duration, 0.05)
   const T = Math.log(1000) / (zeta * w)
@@ -102,13 +111,62 @@ export function springEasing(bounce: number, duration: number, samples = 48): { 
     const v = k === samples ? 1 : springAt((k / samples) * T, bounce, duration)
     pts.push(+v.toFixed(4) + "")
   }
-  return { easing: "linear(" + pts.join(", ") + ")", ms: Math.round(T * 1000) }
+  const result = { easing: "linear(" + pts.join(", ") + ")", ms: Math.round(T * 1000) }
+  SPRING_CACHE.set(key, result)
+  return result
 }
 
 export function clampIndex(i: number, n: number): number {
   return n <= 0 ? 0 : Math.min(Math.max(Math.round(i), 0), n - 1)
 }
 // #endregion
+
+function SlideImage({ src, alt, priority = false }: { src: string; alt: string; priority?: boolean }) {
+  const [loaded, setLoaded] = React.useState(false)
+  const [error, setError] = React.useState(false)
+
+  React.useEffect(() => {
+    setLoaded(false)
+    setError(false)
+  }, [src])
+
+  if (error) {
+    return (
+      <span className="stc-fallback" aria-hidden="true">
+        <ImageOff className="w-6 h-6 opacity-45" />
+        <span className="stc-fallback-text">{alt}</span>
+      </span>
+    )
+  }
+
+  return (
+    <>
+      {!loaded && (
+        <span className="stc-shimmer" aria-hidden="true">
+          <FlowerIcon className="w-6 h-6 opacity-25 stc-spin" />
+        </span>
+      )}
+      <img
+        src={src}
+        alt={alt}
+        draggable={false}
+        loading={priority ? "eager" : "lazy"}
+        decoding="async"
+        fetchPriority={priority ? "high" : "auto"}
+        referrerPolicy="no-referrer"
+        width={300}
+        height={400}
+        onLoad={() => setLoaded(true)}
+        onError={() => setError(true)}
+        style={{
+          maxWidth: "none",
+          opacity: loaded ? 1 : 0,
+          transition: "opacity 0.45s ease, transform 0.6s cubic-bezier(0.16, 1, 0.3, 1)",
+        }}
+      />
+    </>
+  )
+}
 
 const CSS =
   // isolate: side text stays cleanly scoped above the root's background
@@ -119,11 +177,26 @@ const CSS =
   ".stc-stage{position:relative}" +
   ".stc-strip{display:flex;width:max-content}" +
   ".stc-slide{position:relative;flex-shrink:0;display:block;margin:0;padding:0;border:0;aspect-ratio:3/4;overflow:hidden;" +
-  "cursor:pointer;will-change:transform;background:color-mix(in oklab,currentColor 10%,transparent);" +
+  "cursor:pointer;will-change:transform;background:color-mix(in oklab,currentColor 8%,rgba(255,255,255,0.8));" +
   "box-shadow:0 14px 30px -12px rgba(0,0,0,.18);-webkit-tap-highlight-color:transparent}" +
-  ".stc-slide[aria-current]{z-index:2;box-shadow:0 26px 52px -14px rgba(0,0,0,.26),0 0 0 1px rgba(255,255,255,.65)}" +
+  ".stc-slide[aria-current]{z-index:2;box-shadow:0 26px 52px -14px rgba(0,0,0,.26),0 0 0 1px rgba(255,255,255,.7)}" +
   ".stc-slide:focus-visible{outline:2px solid currentColor;outline-offset:4px}" +
   ".stc-slide>img{width:100%;height:100%;max-width:none;display:block;object-fit:cover;pointer-events:none}" +
+  ".stc-slide[aria-current]:hover>img{transform:scale(1.04)}" +
+  ".stc-expand{position:absolute;top:10px;right:10px;width:28px;height:28px;border-radius:999px;display:grid;place-items:center;" +
+  "background:rgba(255,255,255,0.82);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);" +
+  "border:1px solid rgba(255,255,255,0.8);box-shadow:0 2px 10px rgba(0,0,0,.12);opacity:0;transform:scale(0.86);" +
+  "transition:opacity 0.25s ease,transform 0.25s cubic-bezier(0.16,1,0.3,1);pointer-events:none}" +
+  ".stc-slide[aria-current]:hover .stc-expand,.stc-slide[aria-current]:focus-visible .stc-expand{opacity:1;transform:scale(1)}" +
+  ".stc-shimmer{position:absolute;inset:0;display:grid;place-items:center;" +
+  "background:linear-gradient(120deg,rgba(255,255,255,.55) 25%,color-mix(in oklab,currentColor 7%,rgba(255,255,255,.8)) 50%,rgba(255,255,255,.55) 75%);" +
+  "background-size:220% 100%;animation:stc-shimmer 1.8s ease-in-out infinite}" +
+  ".stc-spin{animation:stc-spin 9s linear infinite}" +
+  "@keyframes stc-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}" +
+  "@keyframes stc-spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}" +
+  ".stc-fallback{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:12px;" +
+  "background:color-mix(in oklab,currentColor 6%,rgba(245,245,244,0.95));text-align:center}" +
+  ".stc-fallback-text{font-size:11px;font-style:italic;opacity:.7;line-height:1.25}" +
   ".stc-titles{position:absolute;left:100%;top:0;bottom:0;margin-left:24px;z-index:3;pointer-events:none;width:clamp(190px,26vw,360px)}" +
   ".stc-titles[data-side='left']{left:auto;right:100%;margin-left:0;margin-right:24px}" +
   ".stc-title{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:flex-start;" +
@@ -143,11 +216,32 @@ const CSS =
   ".stc-note-dot{width:5px;height:5px;border-radius:999px;background:currentColor;flex-shrink:0}" +
   ".stc-note-text{font-family:var(--font-sans,ui-sans-serif,system-ui,sans-serif);font-size:13px;line-height:1.5;" +
   "font-style:italic;font-weight:500;color:#44403c}" +
+  // Subtle edge hover arrows
+  ".stc-edge-arrow{position:absolute;top:50%;transform:translateY(-50%);z-index:5;width:40px;height:40px;border-radius:999px;" +
+  "display:grid;place-items:center;background:rgba(255,255,255,0.82);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);" +
+  "border:1px solid color-mix(in oklab,currentColor 16%,rgba(255,255,255,0.7));color:inherit;cursor:pointer;" +
+  "box-shadow:0 6px 20px rgba(0,0,0,.09);opacity:0;transition:opacity 0.25s ease,transform 0.22s ease,background-color 0.2s ease}" +
+  ".stc-edge-arrow[data-dir='prev']{left:14px}" +
+  ".stc-edge-arrow[data-dir='next']{right:14px}" +
+  ".stc-root:hover .stc-edge-arrow:not(:disabled),.stc-root:focus-within .stc-edge-arrow:not(:disabled){opacity:0.92}" +
+  ".stc-edge-arrow:hover:not(:disabled){opacity:1;background:rgba(255,255,255,0.96);transform:translateY(-50%) scale(1.06)}" +
+  ".stc-edge-arrow:active:not(:disabled){transform:translateY(-50%) scale(0.94)}" +
+  ".stc-edge-arrow:disabled{opacity:0 !important;pointer-events:none}" +
+  ".stc-edge-arrow:focus-visible{outline:2px solid currentColor;outline-offset:2px;opacity:1}" +
+  // Quiet keyboard/click hint shown softly on desktop hover/focus
+  ".stc-hint{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);z-index:3;pointer-events:none;" +
+  "font-family:var(--font-sans,ui-sans-serif,system-ui,sans-serif);font-size:10px;letter-spacing:0.2em;text-transform:uppercase;" +
+  "font-weight:600;opacity:0;padding:4px 12px;border-radius:999px;background:rgba(255,255,255,0.68);" +
+  "backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:opacity 0.3s ease;white-space:nowrap}" +
+  ".stc-root:hover .stc-hint,.stc-root:focus-within .stc-hint{opacity:0.72}" +
   // On mobile, tuck the larger name and fun fact cleanly centered above/below the gallery with no overlap.
   "@media (max-width:640px){" +
   ".stc-mobile-header{display:block;position:absolute;top:22px;left:16px;right:16px;text-align:center;z-index:3;pointer-events:none;min-height:44px}" +
   ".stc-mobile-footer{display:block;position:absolute;bottom:20px;left:20px;right:20px;text-align:center;z-index:3;pointer-events:none;min-height:54px}" +
-  ".stc-titles,.stc-notes{display:none}" +
+  ".stc-titles,.stc-notes,.stc-hint{display:none}" +
+  ".stc-edge-arrow{width:34px;height:34px;opacity:0.7}" +
+  ".stc-edge-arrow[data-dir='prev']{left:8px}" +
+  ".stc-edge-arrow[data-dir='next']{right:8px}" +
   ".stc-m-title{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:500;line-height:1.1;transform-origin:50% 50%}" +
   ".stc-m-note{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;transform-origin:50% 50%}" +
   "}" +
@@ -173,7 +267,22 @@ const CSS =
   ".stc-count{font-size:13px;font-weight:600;letter-spacing:0.08em;font-variant-numeric:tabular-nums}" +
   ".stc-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}" +
   "@media (prefers-reduced-motion:reduce){.stc-strip,.stc-slide{transition:none !important}" +
-  ".stc-title,.stc-note,.stc-m-title,.stc-m-note{animation:none !important}.stc-title[data-out],.stc-note[data-out],.stc-m-title[data-out],.stc-m-note[data-out]{display:none}.stc-dot,.stc-btn{transition:none}}"
+  ".stc-title,.stc-note,.stc-m-title,.stc-m-note,.stc-shimmer,.stc-spin{animation:none !important}" +
+  ".stc-title[data-out],.stc-note[data-out],.stc-m-title[data-out],.stc-m-note[data-out]{display:none}.stc-dot,.stc-btn,.stc-edge-arrow{transition:none}}"
+
+let styleInjected = false
+function ensureStylesheet() {
+  if (styleInjected || typeof document === "undefined") return
+  if (document.getElementById("stc-shared-styles")) {
+    styleInjected = true
+    return
+  }
+  const el = document.createElement("style")
+  el.id = "stc-shared-styles"
+  el.textContent = CSS
+  document.head.appendChild(el)
+  styleInjected = true
+}
 
 const pad = (n: number) => (n < 10 ? "0" + n : "" + n)
 
@@ -200,6 +309,8 @@ export default function StaircaseCarousel({
   notes = false,
   noteLabel = "Fun Fact",
   controls = true,
+  sideArrows = false,
+  showHint = false,
   color,
   background = "color-mix(in oklab, var(--color-foreground, #000) 7%, var(--color-background, #fff))",
   fontFamily = '"Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif',
@@ -218,6 +329,17 @@ export default function StaircaseCarousel({
   const pop = React.useMemo(() => springEasing(0.2, 0.8), [])
   const swipe = React.useRef({ id: -1, x: 0, done: false })
   const wheelLock = React.useRef(0)
+
+  React.useLayoutEffect(() => {
+    ensureStylesheet()
+  }, [])
+
+  // Track which slides have entered the active viewport window so off-screen images aren't fetched early
+  const loadedWindowRef = React.useRef<Set<number>>(new Set())
+  for (let d = -4; d <= 4; d++) {
+    const idx = active + d
+    if (idx >= 0 && idx < n) loadedWindowRef.current.add(idx)
+  }
 
   // The title/note on show plus any still popping out. Keys only ever grow, so an
   // item that comes back while its old self is leaving gets a fresh element.
@@ -312,8 +434,6 @@ export default function StaircaseCarousel({
       onPointerUp={onPointerEnd}
       onPointerCancel={onPointerEnd}
     >
-      <style>{CSS}</style>
-
       {titles ? (
         <div className="stc-mobile-header" aria-hidden="true" style={{ fontSize: "clamp(24px, 7vw, 30px)" }}>
           {shown.map((t) => (
@@ -347,7 +467,9 @@ export default function StaircaseCarousel({
                 key={i}
                 type="button"
                 className="stc-slide"
-                aria-label={i + 1 + " of " + n + ": " + item.title}
+                aria-label={
+                  i + 1 + " of " + n + ": " + item.title + (isActive && onSelect ? " (open details)" : "")
+                }
                 aria-current={isActive ? "true" : undefined}
                 tabIndex={isActive ? 0 : -1}
                 onClick={() => {
@@ -363,18 +485,13 @@ export default function StaircaseCarousel({
                   background: item.src ? undefined : blank(i),
                 }}
               >
-                {item.src ? (
-                  <img
-                    src={item.src}
-                    alt={item.alt ?? item.title}
-                    draggable={false}
-                    loading="lazy"
-                    decoding="async"
-                    referrerPolicy="no-referrer"
-                    width={300}
-                    height={400}
-                    style={{ maxWidth: "none" }}
-                  />
+                {item.src && loadedWindowRef.current.has(i) ? (
+                  <SlideImage src={item.src} alt={item.alt ?? item.title} priority={isActive} />
+                ) : null}
+                {isActive && onSelect ? (
+                  <span className="stc-expand" aria-hidden="true">
+                    <Maximize2 className="w-3.5 h-3.5" />
+                  </span>
                 ) : null}
               </button>
             )
@@ -451,6 +568,39 @@ export default function StaircaseCarousel({
               </div>
             )
           })}
+        </div>
+      ) : null}
+
+      {sideArrows && n > 1 ? (
+        <>
+          <button
+            type="button"
+            className="stc-edge-arrow"
+            data-dir="prev"
+            aria-label="Previous flower"
+            disabled={active <= 0}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => go(active - 1)}
+          >
+            <ChevronLeft className="w-5 h-5" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="stc-edge-arrow"
+            data-dir="next"
+            aria-label="Next flower"
+            disabled={active >= n - 1}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => go(active + 1)}
+          >
+            <ChevronRight className="w-5 h-5" aria-hidden="true" />
+          </button>
+        </>
+      ) : null}
+
+      {showHint ? (
+        <div className="stc-hint" aria-hidden="true">
+          ← → keys · click center photo for details
         </div>
       ) : null}
 

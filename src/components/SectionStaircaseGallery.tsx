@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { motion } from "motion/react";
 import type { ColorSection } from "../constants";
 import { getOptimizedImageUrl } from "./FlowerCard";
+import FlowerDetailModal from "./FlowerDetailModal";
 import StaircaseCarousel, { type StaircaseItem } from "./ui/staircase-carousel";
 
 interface SectionStaircaseGalleryProps {
@@ -11,19 +12,21 @@ interface SectionStaircaseGalleryProps {
 export default function SectionStaircaseGallery({ section }: SectionStaircaseGalleryProps) {
   const defaultIndex = Math.min(2, Math.max(0, section.flowers.length - 1));
   const [activeIndex, setActiveIndex] = useState(defaultIndex);
+  const [isModalOpen, setIsModalOpen] = useState(false);
 
   const items: StaircaseItem[] = useMemo(
     () =>
       section.flowers.map((flower) => ({
         title: flower.name,
         note: flower.funFact,
-        src: getOptimizedImageUrl(flower.image, 600, 800),
+        src: getOptimizedImageUrl(flower.image, 360, 480, 72),
         alt: flower.name,
       })),
     [section.flowers]
   );
 
   const accentColor = section.id === "white" ? "#334155" : section.color;
+  const activeFlower = section.flowers[activeIndex] ?? null;
 
   return (
     <motion.div
@@ -38,6 +41,7 @@ export default function SectionStaircaseGallery({ section }: SectionStaircaseGal
           items={items}
           index={activeIndex}
           onIndexChange={setActiveIndex}
+          onSelect={() => setIsModalOpen(true)}
           height="clamp(500px, 72svh, 640px)"
           slideWidth="clamp(132px, 16vw, 196px)"
           inactiveScale={0.76}
@@ -54,12 +58,25 @@ export default function SectionStaircaseGallery({ section }: SectionStaircaseGal
           notes
           noteLabel="Fun Fact"
           controls={false}
+          sideArrows={false}
+          showHint={false}
           background="transparent"
           color={accentColor}
           fontFamily='"Playfair Display", serif'
           ariaLabel={`${section.name} flowers gallery`}
         />
       </div>
+
+      <FlowerDetailModal
+        isOpen={isModalOpen}
+        flower={activeFlower}
+        section={section}
+        index={activeIndex}
+        total={section.flowers.length}
+        onClose={() => setIsModalOpen(false)}
+        onPrev={() => setActiveIndex((prev) => Math.max(0, prev - 1))}
+        onNext={() => setActiveIndex((prev) => Math.min(section.flowers.length - 1, prev + 1))}
+      />
     </motion.div>
   );
 }

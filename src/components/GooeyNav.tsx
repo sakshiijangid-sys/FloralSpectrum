@@ -39,11 +39,14 @@ const GooeyNav: React.FC<GooeyNavProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLUListElement>(null);
+  const liRefs = useRef<(HTMLLIElement | null)[]>([]);
   const indicatorRef = useRef<HTMLDivElement>(null);
   const particlesRef = useRef<HTMLDivElement>(null);
   const [internalActiveIndex, setInternalActiveIndex] = useState(initialActiveIndex);
 
   const activeIndex = controlledActiveIndex !== undefined ? controlledActiveIndex : internalActiveIndex;
+  const activeIndexRef = useRef(activeIndex);
+  activeIndexRef.current = activeIndex;
 
   const makeBloomParticles = useCallback((container: HTMLElement, color: string) => {
     // Spawn 8 delicate, silky spore particles that radiate outward smoothly
@@ -119,8 +122,9 @@ const GooeyNav: React.FC<GooeyNavProps> = ({
 
   const prevIndexRef = useRef(activeIndex);
 
+  // Update pill position & particles in O(1) using cached liRefs
   useEffect(() => {
-    if (!navRef.current || !containerRef.current) return;
+    if (!containerRef.current) return;
     if (activeIndex < 0 || activeIndex >= items.length) {
       if (indicatorRef.current) {
         indicatorRef.current.style.opacity = '0';
@@ -129,7 +133,7 @@ const GooeyNav: React.FC<GooeyNavProps> = ({
       return;
     }
 
-    const activeLi = navRef.current.querySelectorAll('li')[activeIndex] as HTMLElement | undefined;
+    const activeLi = liRefs.current[activeIndex];
     if (activeLi) {
       updateIndicatorPosition(activeLi);
 
@@ -142,7 +146,7 @@ const GooeyNav: React.FC<GooeyNavProps> = ({
       }
 
       // Smoothly bring active button into view on mobile or narrow viewports
-      const navElement = navRef.current.parentElement;
+      const navElement = navRef.current?.parentElement;
       if (navElement && navElement.scrollWidth > navElement.clientWidth) {
         const targetLeft = activeLi.offsetLeft - (navElement.clientWidth / 2) + (activeLi.clientWidth / 2);
         navElement.scrollTo({
@@ -151,29 +155,32 @@ const GooeyNav: React.FC<GooeyNavProps> = ({
         });
       }
     }
+  }, [activeIndex, items, activeColor, makeBloomParticles, updateIndicatorPosition]);
 
+  // Mount ResizeObserver and horizontal nav scroll listener once
+  useEffect(() => {
+    const container = containerRef.current;
     const navElement = navRef.current?.parentElement;
-    const handleNavScroll = () => {
-      const currentActiveLi = navRef.current?.querySelectorAll('li')[activeIndex] as HTMLElement | undefined;
+    if (!container) return;
+
+    const syncIndicator = () => {
+      const idx = activeIndexRef.current;
+      if (idx < 0) return;
+      const currentActiveLi = liRefs.current[idx];
       if (currentActiveLi) {
         updateIndicatorPosition(currentActiveLi);
       }
     };
-    navElement?.addEventListener('scroll', handleNavScroll, { passive: true });
 
-    const resizeObserver = new ResizeObserver(() => {
-      const currentActiveLi = navRef.current?.querySelectorAll('li')[activeIndex] as HTMLElement | undefined;
-      if (currentActiveLi) {
-        updateIndicatorPosition(currentActiveLi);
-      }
-    });
+    navElement?.addEventListener('scroll', syncIndicator, { passive: true });
+    const resizeObserver = new ResizeObserver(syncIndicator);
+    resizeObserver.observe(container);
 
-    resizeObserver.observe(containerRef.current);
     return () => {
       resizeObserver.disconnect();
-      navElement?.removeEventListener('scroll', handleNavScroll);
+      navElement?.removeEventListener('scroll', syncIndicator);
     };
-  }, [activeIndex, items, activeColor, makeBloomParticles, updateIndicatorPosition]);
+  }, [updateIndicatorPosition]);
 
   const activeItemObj = activeIndex >= 0 ? items[activeIndex] : null;
   const isWhiteActive = activeItemObj?.id === 'white';
@@ -202,7 +209,10 @@ const GooeyNav: React.FC<GooeyNavProps> = ({
         <ul ref={navRef}>
           {items.map((item, index) => (
             <li 
-              key={item.id || item.href || index} 
+              key={item.id || item.href || index}
+              ref={(el) => {
+                liRefs.current[index] = el;
+              }}
               data-id={item.id}
               data-index={index}
               className={activeIndex === index ? 'active' : ''}

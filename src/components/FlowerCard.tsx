@@ -11,12 +11,24 @@ interface FlowerCardProps {
   variants?: Variants;
 }
 
+const OPTIMIZED_URL_CACHE = new Map<string, string>();
+
 /**
  * Optimizes external image URLs for ultra-low latency and minimal payload.
- * For Pexels images, applies edge compression and exact card dimensions.
+ * Memoizes generated URLs in O(1) lookup cache and applies edge compression.
  */
-export function getOptimizedImageUrl(url: string, width = 600, height = 450): string {
+export function getOptimizedImageUrl(
+  url: string,
+  width = 600,
+  height = 450,
+  quality = 75
+): string {
   if (!url) return "";
+  const cacheKey = `${url}|${width}|${height}|${quality}`;
+  const cached = OPTIMIZED_URL_CACHE.get(cacheKey);
+  if (cached !== undefined) return cached;
+
+  let result = url;
   try {
     if (url.includes("images.pexels.com")) {
       const parsed = new URL(url);
@@ -25,24 +37,26 @@ export function getOptimizedImageUrl(url: string, width = 600, height = 450): st
       parsed.searchParams.set("w", width.toString());
       parsed.searchParams.set("h", height.toString());
       parsed.searchParams.set("fit", "crop");
-      return parsed.toString();
-    }
-    if (url.includes("images.unsplash.com")) {
+      parsed.searchParams.set("q", quality.toString());
+      result = parsed.toString();
+    } else if (url.includes("images.unsplash.com")) {
       const parsed = new URL(url);
       parsed.searchParams.set("auto", "format");
       parsed.searchParams.set("fit", "crop");
       parsed.searchParams.set("w", width.toString());
       parsed.searchParams.set("h", height.toString());
-      parsed.searchParams.set("q", "80");
-      return parsed.toString();
+      parsed.searchParams.set("q", quality.toString());
+      result = parsed.toString();
     }
   } catch {
     if (url.includes("images.pexels.com")) {
       const sep = url.includes("?") ? "&" : "?";
-      return `${url}${sep}auto=compress&cs=tinysrgb&w=${width}&h=${height}&fit=crop`;
+      result = `${url}${sep}auto=compress&cs=tinysrgb&w=${width}&h=${height}&fit=crop&q=${quality}`;
     }
   }
-  return url;
+
+  OPTIMIZED_URL_CACHE.set(cacheKey, result);
+  return result;
 }
 
 export default function FlowerCard({ flower, section, index, variants }: FlowerCardProps) {

@@ -1,10 +1,9 @@
 import { motion, useScroll, useSpring, useTransform } from "motion/react";
-import { 
-  ChevronUp
-} from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FLOWER_SECTIONS } from "./constants";
-import GooeyNav from "./components/GooeyNav";
+import FloatingPetals from "./components/FloatingPetals";
+import GooeyNav, { type GooeyNavItem } from "./components/GooeyNav";
+import HeroSection from "./components/HeroSection";
 import SectionStaircaseGallery from "./components/SectionStaircaseGallery";
 
 export default function App() {
@@ -35,55 +34,115 @@ export default function App() {
     ["blur(10px)", "blur(18px)"]
   );
 
-  const [showScrollTop, setShowScrollTop] = useState(false);
+  const sectionById = useMemo(() => {
+    const map = new Map<string, (typeof FLOWER_SECTIONS)[number]>();
+    for (let i = 0; i < FLOWER_SECTIONS.length; i++) {
+      map.set(FLOWER_SECTIONS[i].id, FLOWER_SECTIONS[i]);
+    }
+    return map;
+  }, []);
 
-  useEffect(() => {
-    const handleScroll = () => {
-      setShowScrollTop(window.scrollY > 300);
+  const sectionRefs = useRef<(HTMLElement | null)[]>([]);
+  const activeIdRef = useRef<string>("");
 
-      const headerThreshold = 140;
-      const firstSection = document.getElementById(FLOWER_SECTIONS[0].id);
-      const firstRect = firstSection?.getBoundingClientRect();
-
-      // If user is at top / hero section before reaching Pink Petals section heading
-      if (firstRect && firstRect.top > 220) {
+  const applySection = useCallback(
+    (id: string) => {
+      if (activeIdRef.current === id) return;
+      activeIdRef.current = id;
+      if (!id) {
         setActiveSection("");
         setCurrentBg("#FFFFFF");
         setCurrentColor("#800000");
         return;
       }
+      const section = sectionById.get(id);
+      if (section) {
+        setActiveSection(section.id);
+        setCurrentBg(section.bgLight);
+        setCurrentColor(section.id === "white" ? "#000000" : section.color);
+      }
+    },
+    [sectionById]
+  );
 
-      // Check which section is currently active by intersecting the header threshold
-      let currentSection = null;
-      for (let i = 0; i < FLOWER_SECTIONS.length; i++) {
-        const el = document.getElementById(FLOWER_SECTIONS[i].id);
-        if (el) {
-          const rect = el.getBoundingClientRect();
-          if (rect.top <= headerThreshold && rect.bottom > headerThreshold) {
-            currentSection = FLOWER_SECTIONS[i];
-            break;
+  // O(1) IntersectionObserver section tracking instead of per-scroll getBoundingClientRect loops
+  useEffect(() => {
+    const visibleRatios = new Map<string, number>();
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (let i = 0; i < entries.length; i++) {
+          const entry = entries[i];
+          const id = (entry.target as HTMLElement).id;
+          if (entry.isIntersecting) {
+            visibleRatios.set(id, entry.intersectionRatio);
+          } else {
+            visibleRatios.delete(id);
           }
         }
-      }
 
-      // If scrolled towards the end of the document, keep the last section active
-      if (!currentSection && (window.innerHeight + window.scrollY) >= (document.documentElement.scrollHeight - 350)) {
-        currentSection = FLOWER_SECTIONS[FLOWER_SECTIONS.length - 1];
-      }
+        if (visibleRatios.size === 0) {
+          if (window.scrollY < 450) {
+            applySection("");
+          }
+          return;
+        }
 
-      if (currentSection) {
-        setActiveSection(currentSection.id);
-        setCurrentBg(currentSection.bgLight);
-        setCurrentColor(currentSection.id === 'white' ? '#000000' : currentSection.color);
+        // Pick the intersecting section with the strongest visibility in the active band
+        let bestId = "";
+        let bestRatio = -1;
+        visibleRatios.forEach((ratio, id) => {
+          if (ratio > bestRatio) {
+            bestRatio = ratio;
+            bestId = id;
+          }
+        });
+
+        if (bestId) applySection(bestId);
+      },
+      {
+        rootMargin: "-140px 0px -55% 0px",
+        threshold: [0, 0.15, 0.35, 0.6],
       }
+    );
+
+    const els = sectionRefs.current;
+    for (let i = 0; i < els.length; i++) {
+      const el = els[i];
+      if (el) observer.observe(el);
+    }
+
+    // Lightweight rAF-gated guard for very top (hero) and very bottom (footer)
+    let ticking = false;
+    const handleBoundary = () => {
+      if (ticking) return;
+      ticking = true;
+      window.requestAnimationFrame(() => {
+        ticking = false;
+        const firstEl = sectionRefs.current[0];
+        if (firstEl && window.scrollY + 220 < firstEl.offsetTop) {
+          applySection("");
+          return;
+        }
+        if (
+          window.innerHeight + window.scrollY >=
+          document.documentElement.scrollHeight - 280
+        ) {
+          applySection(FLOWER_SECTIONS[FLOWER_SECTIONS.length - 1].id);
+        }
+      });
     };
 
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    handleScroll();
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
+    window.addEventListener("scroll", handleBoundary, { passive: true });
+    handleBoundary();
 
-  const scrollToSection = (id: string) => {
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", handleBoundary);
+    };
+  }, [applySection]);
+
+  const scrollToSection = useCallback((id: string) => {
     const element = document.getElementById(id);
     if (element) {
       const headerOffset = 75;
@@ -92,19 +151,33 @@ export default function App() {
 
       window.scrollTo({
         top: offsetPosition,
-        behavior: "smooth"
+        behavior: "smooth",
       });
     }
-  };
+  }, []);
 
-  const navItems = FLOWER_SECTIONS.map(section => ({
-    label: section.name,
-    href: `#${section.id}`,
-    id: section.id,
-    color: section.id === 'white' ? '#000000' : section.color
-  }));
+  const navItems = useMemo<GooeyNavItem[]>(
+    () =>
+      FLOWER_SECTIONS.map((section) => ({
+        label: section.name,
+        href: `#${section.id}`,
+        id: section.id,
+        color: section.id === "white" ? "#000000" : section.color,
+      })),
+    []
+  );
 
-  const activeNavIndex = activeSection ? FLOWER_SECTIONS.findIndex(s => s.id === activeSection) : -1;
+  const handleNavItemClick = useCallback(
+    (item: GooeyNavItem) => {
+      if (item.id) scrollToSection(item.id);
+    },
+    [scrollToSection]
+  );
+
+  const activeNavIndex = useMemo(
+    () => (activeSection ? FLOWER_SECTIONS.findIndex((s) => s.id === activeSection) : -1),
+    [activeSection]
+  );
 
   return (
     <div className="min-h-screen font-sans text-dark-maroon selection:bg-maroon/20 selection:text-dark-maroon relative transition-colors duration-1000">
@@ -113,6 +186,9 @@ export default function App() {
         className="fixed inset-0 z-[-1] transition-colors duration-1000 ease-in-out pointer-events-none"
         style={{ backgroundColor: currentBg }}
       />
+
+      {/* Interactive Floating Petal Particles */}
+      <FloatingPetals accentColor={currentColor} />
 
       {/* Progress Bar */}
       <motion.div
@@ -151,35 +227,13 @@ export default function App() {
         </div>
 
         <nav 
-          className="max-w-7xl mx-auto px-4 sm:px-6 h-[72px] flex items-center justify-between gap-3 sm:gap-4 relative z-10 w-full overflow-visible"
+          className="max-w-7xl mx-auto px-4 sm:px-6 h-[72px] flex items-center justify-center relative z-10 w-full overflow-visible"
         >
-          <div className="flex items-center gap-3 shrink-0">
-            <button 
-              type="button"
-              className="flex items-center cursor-pointer group select-none bg-transparent border-0 p-0 outline-none text-left"
-              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-            >
-              <span 
-                className="text-2xl sm:text-3xl lg:text-4xl tracking-wide transition-colors duration-700 whitespace-nowrap group-hover:opacity-90"
-                style={{ 
-                  fontFamily: '"Fleur De Leah", cursive',
-                  color: currentColor
-                }}
-              >
-                Floral Spectrum
-              </span>
-            </button>
-          </div>
-
-          <div className="flex-1 min-w-0 flex justify-end items-center h-full overflow-visible">
+          <div className="w-full min-w-0 flex justify-center items-center h-full overflow-visible">
             <GooeyNav
               items={navItems}
               activeIndex={activeNavIndex}
-              onItemClick={(item) => {
-                if (item.id) {
-                  scrollToSection(item.id);
-                }
-              }}
+              onItemClick={handleNavItemClick}
               activeColor={currentColor}
             />
           </div>
@@ -187,26 +241,24 @@ export default function App() {
       </motion.header>
 
       {/* Hero Section */}
-      <section className="pt-48 pb-32 px-8 flex flex-col items-center text-center">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 1 }}
-          className="max-w-4xl"
-        >
-          <h1 className="font-serif italic text-6xl sm:text-8xl mb-8 leading-tight">
-            The Soft <br /> <span className="not-italic font-fleur text-7xl sm:text-9xl font-normal tracking-wide transition-colors duration-1000 inline-block mt-1" style={{ color: currentColor, fontFamily: '"Fleur De Leah", cursive' }}>Elegance of Blooms</span>
-          </h1>
-        </motion.div>
-      </section>
+      <div className="relative z-10">
+        <HeroSection currentColor={currentColor} />
+      </div>
 
       {/* Main Content Sections */}
-      <main>
+      <main className="relative z-10">
         {FLOWER_SECTIONS.map((section, sectionIdx) => (
           <section
             key={section.id}
             id={section.id}
+            ref={(el) => {
+              sectionRefs.current[sectionIdx] = el;
+            }}
             className="py-32 px-8 sm:px-12 lg:px-20 border-b border-rose-100 bg-transparent"
+            style={{
+              contentVisibility: sectionIdx > 0 ? "auto" : "visible",
+              containIntrinsicSize: "1px 860px",
+            }}
           >
             <div className="max-w-7xl mx-auto">
               <div className="lg:grid lg:grid-cols-[1fr,1.5fr] lg:gap-20 items-start mb-20">
@@ -243,7 +295,7 @@ export default function App() {
 
       {/* Footer */}
       <footer 
-        className="w-full border-t border-rose-100/70 relative overflow-hidden flex flex-col items-center justify-start pt-[4%] sm:pt-[5%] md:pt-[6%]"
+        className="w-full border-t border-rose-100/70 relative z-10 overflow-hidden flex flex-col items-center justify-start pt-[4%] sm:pt-[5%] md:pt-[6%]"
         style={{
           backgroundImage: "url('/wildflower-border.png')",
           backgroundRepeat: "no-repeat",
@@ -261,16 +313,6 @@ export default function App() {
           </p>
         </div>
       </footer>
-
-      {/* Scroll Top Button */}
-      {showScrollTop && (
-        <button
-          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-          className="fixed bottom-8 right-8 z-50 w-12 h-12 bg-white text-maroon rounded-full shadow-2xl flex items-center justify-center border border-rose-100 hover:bg-soft-pink transition-all duration-300"
-        >
-          <ChevronUp className="w-6 h-6" />
-        </button>
-      )}
     </div>
   );
 }
